@@ -1,0 +1,1151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Decision Fatigue Simulator</title>
+<style>
+:root {
+  --bg: #f7e9ff;
+  --bg-deep: #d7f7ff;
+  --ink: #1a1830;
+  --muted: #5c5a75;
+  --panel: #fff3fd;
+  --panel-2: #ffffff;
+  --accent: #ff5fd7;
+  --accent-2: #29f0ff;
+  --accent-3: #8b5cff;
+  --border: #e6d5ff;
+  --shadow: 0 22px 55px rgba(47, 34, 104, 0.2);
+  --glow: 0 0 24px rgba(255, 95, 215, 0.35);
+  --glow-2: 0 0 26px rgba(41, 240, 255, 0.35);
+  --font-display: "Space Grotesk", "Trebuchet MS", sans-serif;
+  --font-body: "IBM Plex Sans", "Gill Sans", "Trebuchet MS", sans-serif;
+}
+
+body.dark {
+  --bg: #070911;
+  --bg-deep: #0b0f24;
+  --ink: #f5f6ff;
+  --muted: #a6abca;
+  --panel: #0f1430;
+  --panel-2: #151a3d;
+  --border: #2c3162;
+  --shadow: 0 28px 80px rgba(6, 8, 20, 0.65);
+  --glow: 0 0 26px rgba(255, 95, 215, 0.45);
+  --glow-2: 0 0 28px rgba(41, 240, 255, 0.45);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: linear-gradient(135deg, var(--bg) 0%, var(--bg-deep) 100%);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 10% 10%, rgba(255, 95, 215, 0.25), transparent 40%),
+              radial-gradient(circle at 85% 15%, rgba(41, 240, 255, 0.22), transparent 45%),
+              radial-gradient(circle at 50% 85%, rgba(139, 92, 255, 0.2), transparent 40%);
+  pointer-events: none;
+  z-index: 0;
+  animation: floatGlow 14s ease-in-out infinite;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(90deg, rgba(0,0,0,0.06) 1px, transparent 1px),
+                    linear-gradient(180deg, rgba(0,0,0,0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  opacity: 0.1;
+  pointer-events: none;
+  z-index: 0;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 20px 90px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0 24px;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.brand h1 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4vw, 44px);
+  margin: 0;
+}
+.brand p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.button-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+button {
+  font-family: var(--font-display);
+  font-size: 16px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  color: var(--ink);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+button:hover { transform: translateY(-1px); box-shadow: var(--glow-2); }
+button.primary { background: var(--accent); color: #fff; }
+button.secondary { background: transparent; border-color: var(--border); color: var(--ink); }
+button.ghost { background: var(--panel-2); border-color: var(--border); color: var(--ink); }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 26px;
+}
+
+.hero {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1.2fr 0.8fr;
+  align-items: center;
+}
+.card.hero { animation: pulseGlow 6s ease-in-out infinite; }
+.hero h2 {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 32px);
+  margin: 0 0 10px;
+}
+.hero ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+.hero li { margin: 6px 0; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, rgba(255, 95, 215, 0.2), rgba(41, 240, 255, 0.2));
+  border: 1px solid rgba(255, 95, 215, 0.35);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.pill { animation: wiggle 8s ease-in-out infinite; }
+
+.screen {
+  display: none;
+  animation: fadeIn 0.5s ease both;
+}
+.screen.active { display: block; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes floatGlow {
+  0% { transform: translateY(0) scale(1); filter: hue-rotate(0deg); }
+  50% { transform: translateY(-12px) scale(1.02); filter: hue-rotate(20deg); }
+  100% { transform: translateY(0) scale(1); filter: hue-rotate(0deg); }
+}
+@keyframes floatCard {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+  100% { transform: translateY(0); }
+}
+@keyframes pulseGlow {
+  0% { box-shadow: var(--glow); }
+  50% { box-shadow: var(--glow-2); }
+  100% { box-shadow: var(--glow); }
+}
+@keyframes missFlash {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.01); }
+  100% { transform: scale(1); }
+}
+@keyframes missPulse {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes wiggle {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(1deg); }
+  75% { transform: rotate(-1deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.test-shell {
+  display: grid;
+  gap: 20px;
+}
+
+.progress-wrap {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  height: 14px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+  transition: width 0.4s ease;
+}
+
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  color: var(--muted);
+}
+.timer strong {
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.question-card {
+  padding: 32px;
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  animation: floatCard 6s ease-in-out infinite;
+}
+.question-card.flash {
+  animation: floatCard 6s ease-in-out infinite, missFlash 0.6s ease;
+}
+.question-card.flash-wrong::before,
+.question-card.flash-timeout::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+  animation: missPulse 0.6s ease;
+}
+.question-card.flash-wrong::before {
+  background: radial-gradient(circle at 50% 30%, rgba(255, 95, 215, 0.28), transparent 55%);
+  box-shadow: inset 0 0 0 2px rgba(255, 95, 215, 0.45);
+}
+.question-card.flash-timeout::before {
+  background: radial-gradient(circle at 50% 30%, rgba(41, 240, 255, 0.22), transparent 55%);
+  box-shadow: inset 0 0 0 2px rgba(41, 240, 255, 0.45);
+}
+.question-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 0%, rgba(255, 95, 215, 0.18), transparent 45%),
+              radial-gradient(circle at 80% 100%, rgba(41, 240, 255, 0.18), transparent 40%);
+  opacity: 0.7;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.question-text {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 4vw, 36px);
+  line-height: 1.2;
+}
+
+.choice-row {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.choice {
+  background: var(--panel-2);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  font-size: 20px;
+  font-family: var(--font-display);
+  color: var(--ink);
+}
+.choice:hover { border-color: var(--accent); box-shadow: var(--glow); transform: translateY(-2px) scale(1.01); }
+
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.results-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.stat {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.stat:hover { transform: translateY(-2px); box-shadow: var(--glow-2); }
+.stat h4 { margin: 0 0 8px; font-family: var(--font-display); }
+.stat p { margin: 0; color: var(--muted); }
+
+.chart-card {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+}
+.chart-card h4 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+}
+canvas {
+  width: 100%;
+  height: 220px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.02), transparent);
+  border-radius: 12px;
+}
+
+.insights {
+  display: grid;
+  gap: 10px;
+}
+.insight {
+  background: linear-gradient(120deg, rgba(255, 95, 215, 0.14), rgba(41, 240, 255, 0.12));
+  border: 1px solid rgba(41, 240, 255, 0.3);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+.top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  header { flex-direction: column; align-items: flex-start; }
+  .choice-row { grid-template-columns: 1fr; }
+  .question-card { padding: 24px; }
+  button { width: 100%; }
+  .button-row { width: 100%; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <span class="pill">Decision Fatigue Simulator</span>
+      <h1>Make fast, high-volume decisions.</h1>
+      <p>A product-style simulation that pressures your attention and pace.</p>
+    </div>
+    <div class="button-row">
+      <button class="ghost" id="theme-toggle" aria-pressed="false">Toggle Dark Mode</button>
+      <button class="secondary" id="restart" disabled>Restart</button>
+    </div>
+  </header>
+
+  <section class="screen active" id="screen-intro">
+    <div class="card hero">
+      <div>
+        <h2>One choice at a time, no context, no backtracking.</h2>
+        <p class="hint">Designed to feel like a premium UX research tool. Short, punchy, and fast.</p>
+        <ul>
+          <li>Binary decisions only, always two buttons.</li>
+          <li>Countdown timer forces quick responses.</li>
+          <li>Stop whenever you want. Results adjust to partial runs.</li>
+        </ul>
+        <div class="button-row" style="margin-top: 18px;">
+          <button class="primary" id="start">Start Simulation</button>
+        </div>
+      </div>
+      <div class="card" style="background: var(--panel-2);">
+        <h3 style="font-family: var(--font-display); margin-top:0;">Live signals captured</h3>
+        <p class="hint">Reaction timing, hesitation spikes, consistency drift, and performance changes over time.</p>
+        <div class="results-grid" style="margin-top:16px;">
+          <div class="stat">
+            <h4>Speed</h4>
+            <p>Auto-timed each decision.</p>
+          </div>
+          <div class="stat">
+            <h4>Stability</h4>
+            <p>Detects sudden slowdowns.</p>
+          </div>
+          <div class="stat">
+            <h4>Drift</h4>
+            <p>Tracks early vs late changes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-test">
+    <div class="test-shell">
+      <div class="top-row">
+        <div style="display:flex; flex-direction:column; gap:8px; min-width: 240px;">
+          <div class="timer"><span>Countdown</span> <strong id="countdown">--</strong></div>
+          <div class="progress-wrap" aria-label="Session progress">
+            <div class="progress-fill" id="progress"></div>
+          </div>
+        </div>
+        <div class="button-row">
+          <button class="secondary" id="stop">Stop Test</button>
+        </div>
+      </div>
+
+      <div class="card question-card" id="question-card">
+        <div class="question-text" id="question-text"></div>
+        <div class="choice-row">
+          <button class="choice" id="choice-left"></button>
+          <button class="choice" id="choice-right"></button>
+        </div>
+        <div class="hint">Trust your first instinct. No answer review.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-results">
+    <div class="card">
+      <div class="top-row">
+        <div>
+          <h2 style="font-family: var(--font-display); margin:0 0 6px;">Session Results</h2>
+          <p class="hint" id="result-note"></p>
+        </div>
+        <div class="button-row">
+          <button class="primary" id="start-again">Run Again</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="results-grid" style="margin-top: 18px;" id="stat-grid"></div>
+
+    <div class="grid" style="margin-top: 18px; display:grid; gap:16px;">
+      <div class="chart-card">
+        <h4>Reaction Time Trend</h4>
+        <canvas id="rt-chart" width="900" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <h4>Hesitation Spikes</h4>
+        <canvas id="spike-chart" width="900" height="220"></canvas>
+      </div>
+      <div class="chart-card" id="error-chart-card">
+        <h4>Error Rate Trend</h4>
+        <canvas id="error-chart" width="900" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 18px;">
+      <h3 style="font-family: var(--font-display); margin-top:0;">Insights</h3>
+      <div class="insights" id="insights"></div>
+    </div>
+
+    <div class="card" style="margin-top: 18px;">
+      <h3 style="font-family: var(--font-display); margin-top:0;">Character Snapshot</h3>
+      <p class="hint" id="character-line"></p>
+      <div class="hint" id="character-why"></div>
+      <div class="button-row" style="margin-top:12px;">
+        <button class="ghost" id="copy-share">Copy share line</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const screens = {
+  intro: document.getElementById("screen-intro"),
+  test: document.getElementById("screen-test"),
+  results: document.getElementById("screen-results")
+};
+
+const startBtn = document.getElementById("start");
+const startAgainBtn = document.getElementById("start-again");
+const restartBtn = document.getElementById("restart");
+const stopBtn = document.getElementById("stop");
+const themeToggle = document.getElementById("theme-toggle");
+
+const questionText = document.getElementById("question-text");
+const questionCard = document.getElementById("question-card");
+const leftBtn = document.getElementById("choice-left");
+const rightBtn = document.getElementById("choice-right");
+const countdownEl = document.getElementById("countdown");
+const progressEl = document.getElementById("progress");
+
+const statGrid = document.getElementById("stat-grid");
+const insightsEl = document.getElementById("insights");
+const resultNote = document.getElementById("result-note");
+const characterLine = document.getElementById("character-line");
+const characterWhy = document.getElementById("character-why");
+const copyShareBtn = document.getElementById("copy-share");
+
+const state = {
+  questions: [],
+  order: [],
+  currentIndex: 0,
+  results: [],
+  running: false,
+  stopped: false,
+  startTime: 0,
+  timeLimit: 0,
+  timerId: null,
+  countdownId: null
+};
+
+function showScreen(name) {
+  Object.values(screens).forEach(screen => screen.classList.remove("active"));
+  screens[name].classList.add("active");
+}
+
+function shuffle(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildQuestions() {
+  const simplePairs = [
+    { prompt: "Left or Right?", left: "Left", right: "Right" },
+    { prompt: "Yes or No?", left: "Yes", right: "No" },
+    { prompt: "Agree or Disagree?", left: "Agree", right: "Disagree" },
+    { prompt: "Circle or Square?", left: "Circle", right: "Square" },
+    { prompt: "Black or White?", left: "Black", right: "White" },
+    { prompt: "Up or Down?", left: "Up", right: "Down" },
+    { prompt: "Hot or Cold?", left: "Hot", right: "Cold" },
+    { prompt: "Day or Night?", left: "Day", right: "Night" },
+    { prompt: "Soft or Sharp?", left: "Soft", right: "Sharp" },
+    { prompt: "Fast or Slow?", left: "Fast", right: "Slow" },
+    { prompt: "Front or Back?", left: "Front", right: "Back" },
+    { prompt: "More or Less?", left: "More", right: "Less" },
+    { prompt: "Start or Stop?", left: "Start", right: "Stop" },
+    { prompt: "Near or Far?", left: "Near", right: "Far" },
+    { prompt: "Open or Closed?", left: "Open", right: "Closed" },
+    { prompt: "Loud or Quiet?", left: "Loud", right: "Quiet" },
+    { prompt: "Heavy or Light?", left: "Heavy", right: "Light" },
+    { prompt: "Top or Bottom?", left: "Top", right: "Bottom" },
+    { prompt: "True or False?", left: "True", right: "False" },
+    { prompt: "Forward or Reverse?", left: "Forward", right: "Reverse" },
+    { prompt: "Smooth or Rough?", left: "Smooth", right: "Rough" },
+    { prompt: "Left hand or Right hand?", left: "Left", right: "Right" },
+    { prompt: "Pick the larger number.", left: "8", right: "3", correct: 0 },
+    { prompt: "Pick the smaller number.", left: "6", right: "9", correct: 0 },
+    { prompt: "Pick the larger number.", left: "12", right: "4", correct: 0 },
+    { prompt: "Pick the smaller number.", left: "2", right: "7", correct: 0 },
+    { prompt: "Pick the larger number.", left: "15", right: "11", correct: 0 },
+    { prompt: "Pick the smaller number.", left: "5", right: "8", correct: 0 },
+    { prompt: "Pick the brighter option.", left: "Light", right: "Dark" },
+    { prompt: "Pick the quieter option.", left: "Quiet", right: "Loud" },
+    { prompt: "Pick the quicker option.", left: "Fast", right: "Slow" },
+    { prompt: "Pick the option that feels right.", left: "A", right: "B" },
+    { prompt: "Pick the option that feels wrong.", left: "A", right: "B" },
+    { prompt: "Choose the sharper edge.", left: "Sharp", right: "Soft" },
+    { prompt: "Choose the softer edge.", left: "Soft", right: "Sharp" },
+    { prompt: "Pick the closer option.", left: "Near", right: "Far" },
+    { prompt: "Pick the farther option.", left: "Far", right: "Near" },
+    { prompt: "Pick the heavier option.", left: "Heavy", right: "Light" },
+    { prompt: "Pick the lighter option.", left: "Light", right: "Heavy" },
+    { prompt: "Pick the warmer option.", left: "Warm", right: "Cool" },
+    { prompt: "Pick the cooler option.", left: "Cool", right: "Warm" }
+  ];
+
+  const simpleQuestions = [];
+  for (let i = 0; i < 68; i++) {
+    const base = simplePairs[i % simplePairs.length];
+    simpleQuestions.push({
+      id: `s-${i}`,
+      prompt: base.prompt,
+      left: base.left,
+      right: base.right,
+      correct: Number.isInteger(base.correct) ? base.correct : null,
+      type: "simple"
+    });
+  }
+
+  const mathQuestions = [
+    { prompt: "7 + 5 = 12", left: "True", right: "False", correct: 0 },
+    { prompt: "9 x 3 = 27", left: "Yes", right: "No", correct: 0 },
+    { prompt: "15 - 7 = 8", left: "Correct", right: "Incorrect", correct: 0 },
+    { prompt: "6 + 8 = 13", left: "True", right: "False", correct: 1 },
+    { prompt: "5 x 4 = 20", left: "Yes", right: "No", correct: 0 },
+    { prompt: "12 - 9 = 2", left: "True", right: "False", correct: 1 },
+    { prompt: "14 + 1 = 15", left: "True", right: "False", correct: 0 },
+    { prompt: "8 x 2 = 18", left: "Yes", right: "No", correct: 1 },
+    { prompt: "10 - 3 = 7", left: "Correct", right: "Incorrect", correct: 0 },
+    { prompt: "11 + 2 = 12", left: "True", right: "False", correct: 1 },
+    { prompt: "7 x 3 = 21", left: "Yes", right: "No", correct: 0 },
+    { prompt: "16 - 5 = 10", left: "True", right: "False", correct: 1 },
+    { prompt: "9 + 4 = 13", left: "Correct", right: "Incorrect", correct: 0 },
+    { prompt: "18 / 3 = 5", left: "True", right: "False", correct: 1 },
+    { prompt: "6 + 6 = 12", left: "Yes", right: "No", correct: 0 },
+    { prompt: "20 - 11 = 9", left: "True", right: "False", correct: 0 },
+    { prompt: "4 x 5 = 25", left: "Correct", right: "Incorrect", correct: 1 }
+  ].map((q, i) => ({ ...q, id: `m-${i}`, type: "math" }));
+
+  const patternQuestions = [
+    { prompt: "2, 4, 6, ?", left: "8", right: "9", correct: 0 },
+    { prompt: "1, 4, 7, ?", left: "9", right: "10", correct: 1 },
+    { prompt: "10, 8, 6, ?", left: "4", right: "5", correct: 0 },
+    { prompt: "A, C, E, ?", left: "G", right: "H", correct: 0 },
+    { prompt: "B, E, H, ?", left: "K", right: "L", correct: 0 },
+    { prompt: "5, 10, 15, ?", left: "20", right: "25", correct: 0 },
+    { prompt: "3, 6, 9, ?", left: "12", right: "13", correct: 0 },
+    { prompt: "9, 7, 5, ?", left: "3", right: "4", correct: 0 },
+    { prompt: "Z, X, V, ?", left: "T", right: "U", correct: 0 },
+    { prompt: "2, 3, 5, 8, ?", left: "12", right: "13", correct: 1 },
+    { prompt: "4, 9, 16, ?", left: "25", right: "24", correct: 0 },
+    { prompt: "1, 2, 4, 8, ?", left: "16", right: "18", correct: 0 },
+    { prompt: "6, 5, 4, ?", left: "3", right: "2", correct: 0 },
+    { prompt: "C, F, I, ?", left: "L", right: "M", correct: 0 },
+    { prompt: "20, 15, 10, ?", left: "5", right: "0", correct: 0 },
+    { prompt: "7, 14, 21, ?", left: "28", right: "30", correct: 0 },
+    { prompt: "11, 9, 7, ?", left: "5", right: "6", correct: 0 }
+  ].map((q, i) => ({ ...q, id: `p-${i}`, type: "pattern" }));
+
+  const visualQuestions = [
+    { prompt: "101010 ->", left: "10", right: "11", correct: 0 },
+    { prompt: "010101 ->", left: "01", right: "10", correct: 0 },
+    { prompt: "## .. ## .. ->", left: "##", right: "..", correct: 0 },
+    { prompt: ".. ## .. ## ->", left: "..", right: "##", correct: 0 },
+    { prompt: "<< >> << ->", left: ">>", right: "<<", correct: 0 },
+    { prompt: ">> << >> ->", left: "<<", right: ">>", correct: 0 },
+    { prompt: "-- == -- ->", left: "==", right: "--", correct: 0 },
+    { prompt: "[] () [] ->", left: "()", right: "[]", correct: 0 },
+    { prompt: "AA BB AA ->", left: "BB", right: "AA", correct: 0 },
+    { prompt: "XO XO XO ->", left: "XO", right: "OX", correct: 0 },
+    { prompt: "11 00 11 ->", left: "00", right: "11", correct: 0 }
+  ].map((q, i) => ({ ...q, id: `v-${i}`, type: "visual" }));
+
+  return [...simpleQuestions, ...mathQuestions, ...patternQuestions, ...visualQuestions];
+}
+
+function startTest() {
+  state.questions = buildQuestions();
+  state.order = shuffle(state.questions);
+  state.currentIndex = 0;
+  state.results = [];
+  state.running = true;
+  state.stopped = false;
+  restartBtn.disabled = false;
+  showScreen("test");
+  nextQuestion();
+}
+
+function stopTest() {
+  state.stopped = true;
+  finishTest();
+}
+
+function nextQuestion() {
+  clearTimers();
+  if (state.currentIndex >= state.order.length) {
+    finishTest();
+    return;
+  }
+  const q = state.order[state.currentIndex];
+  questionText.textContent = q.prompt;
+  leftBtn.textContent = q.left;
+  rightBtn.textContent = q.right;
+
+  state.timeLimit = 2200 + Math.floor(Math.random() * 900);
+  state.startTime = performance.now();
+  let remaining = state.timeLimit;
+
+  countdownEl.textContent = Math.ceil(remaining / 1000);
+  const progress = state.currentIndex / state.order.length;
+  progressEl.style.width = `${Math.min(progress * 100, 100)}%`;
+
+  state.countdownId = setInterval(() => {
+    remaining -= 100;
+    countdownEl.textContent = Math.max(0, Math.ceil(remaining / 1000));
+    if (remaining <= 0) {
+      recordAnswer(null, true);
+    }
+  }, 100);
+
+  state.timerId = setTimeout(() => {
+    recordAnswer(null, true);
+  }, state.timeLimit + 50);
+}
+
+function triggerMissFeedback(kind) {
+  questionCard.classList.remove("flash", "flash-wrong", "flash-timeout");
+  void questionCard.offsetWidth;
+  questionCard.classList.add("flash", kind === "timeout" ? "flash-timeout" : "flash-wrong");
+  setTimeout(() => {
+    questionCard.classList.remove("flash", "flash-wrong", "flash-timeout");
+  }, 650);
+}
+
+function recordAnswer(selection, timedOut) {
+  if (!state.running) return;
+  clearTimers();
+  const q = state.order[state.currentIndex];
+  const endTime = performance.now();
+  const rt = timedOut ? state.timeLimit : Math.max(0, endTime - state.startTime);
+  const correct = Number.isInteger(q.correct) ? (selection === q.correct) : null;
+  if (timedOut) {
+    triggerMissFeedback("timeout");
+  } else if (correct === false) {
+    triggerMissFeedback("wrong");
+  }
+
+  state.results.push({
+    id: q.id,
+    type: q.type,
+    prompt: q.prompt,
+    selection,
+    timedOut,
+    rt,
+    correct,
+    timeLimit: state.timeLimit
+  });
+
+  state.currentIndex += 1;
+  questionText.style.opacity = 0.4;
+  setTimeout(() => {
+    questionText.style.opacity = 1;
+    nextQuestion();
+  }, 120);
+}
+
+function clearTimers() {
+  if (state.timerId) clearTimeout(state.timerId);
+  if (state.countdownId) clearInterval(state.countdownId);
+  state.timerId = null;
+  state.countdownId = null;
+}
+
+function finishTest() {
+  state.running = false;
+  clearTimers();
+  showScreen("results");
+  renderResults();
+}
+
+function avg(arr) {
+  if (!arr.length) return 0;
+  return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+
+function std(arr) {
+  if (arr.length === 0) return 0;
+  const mean = avg(arr);
+  const variance = avg(arr.map(v => (v - mean) ** 2));
+  return Math.sqrt(variance);
+}
+
+function binValues(arr, bins) {
+  const size = Math.ceil(arr.length / bins);
+  const result = [];
+  for (let i = 0; i < bins; i++) {
+    const slice = arr.slice(i * size, (i + 1) * size);
+    if (slice.length) result.push(slice);
+  }
+  return result;
+}
+
+function renderResults() {
+  const completed = state.results.slice();
+  const total = completed.length;
+  const timedOutCount = completed.filter(r => r.timedOut).length;
+  const rts = completed.map(r => r.rt);
+  const meanRt = avg(rts);
+  const sdRt = std(rts);
+  const spikeThreshold = meanRt + sdRt * 1.1;
+  const spikes = completed.filter(r => r.rt >= spikeThreshold);
+
+  const answered = completed.filter(r => r.selection !== null);
+  const leftCount = answered.filter(r => r.selection === 0).length;
+  const rightCount = answered.filter(r => r.selection === 1).length;
+  const consistency = answered.length ? Math.max(leftCount, rightCount) / answered.length : 0;
+
+  const applicable = completed.filter(r => r.correct !== null);
+  const errorCount = applicable.filter(r => r.correct === false).length;
+  const errorRate = applicable.length ? errorCount / applicable.length : 0;
+
+  const quarter = Math.max(1, Math.floor(completed.length * 0.25));
+  const early = completed.slice(0, quarter);
+  const late = completed.slice(-quarter);
+  const earlyRt = avg(early.map(r => r.rt));
+  const lateRt = avg(late.map(r => r.rt));
+  const dropPct = earlyRt ? ((lateRt - earlyRt) / earlyRt) * 100 : 0;
+  const dropPctClamped = Math.max(0, dropPct);
+
+  const earlyErrors = early.filter(r => r.correct !== null && r.correct === false).length;
+  const earlyApplicable = early.filter(r => r.correct !== null).length;
+  const lateErrors = late.filter(r => r.correct !== null && r.correct === false).length;
+  const lateApplicable = late.filter(r => r.correct !== null).length;
+  const earlyErrorRate = earlyApplicable ? earlyErrors / earlyApplicable : 0;
+  const lateErrorRate = lateApplicable ? lateErrors / lateApplicable : 0;
+  const avgLimit = avg(completed.map(r => r.timeLimit));
+  const spikeRate = total ? spikes.length / total : 0;
+  const timeouts = completed.filter(r => r.timedOut);
+  const timeoutRate = total ? timeouts.length / total : 0;
+  const lateTimeouts = late.filter(r => r.timedOut).length;
+  const earlySpikeRate = early.length ? early.filter(r => r.rt >= spikeThreshold).length / early.length : 0;
+  const lateSpikeRate = late.length ? late.filter(r => r.rt >= spikeThreshold).length / late.length : 0;
+
+  const totalNote = state.stopped ? "Results based on partial data." : "Full session results.";
+  resultNote.textContent = `${totalNote} Decisions analyzed: ${total}.`;
+
+  statGrid.innerHTML = "";
+  const stats = [
+    { label: "Average reaction", value: `${Math.round(meanRt)} ms`, detail: `Timeouts: ${timedOutCount}` },
+    { label: "Decision speed drop", value: `${Math.round(dropPctClamped)}%`, detail: "Late vs early pace" },
+    { label: "Hesitation spikes", value: `${spikes.length}`, detail: `Threshold ${Math.round(spikeThreshold)} ms` },
+    { label: "Consistency drift", value: `${Math.round(consistency * 100)}%`, detail: "Dominant side bias" },
+    { label: "Error rate", value: applicable.length ? `${Math.round(errorRate * 100)}%` : "n/a", detail: applicable.length ? "Only scored items" : "No scored items" }
+  ];
+  stats.forEach(stat => {
+    const card = document.createElement("div");
+    card.className = "stat";
+    card.innerHTML = `<h4>${stat.label}</h4><p>${stat.value}</p><p class="hint">${stat.detail}</p>`;
+    statGrid.appendChild(card);
+  });
+
+  drawLineChart("rt-chart", rts, meanRt, "#e4572e");
+  drawSpikeChart("spike-chart", completed, spikeThreshold);
+
+  const errorCard = document.getElementById("error-chart-card");
+  if (applicable.length) {
+    const errorBins = binValues(applicable, 8).map(bin => {
+      const errors = bin.filter(r => r.correct === false).length;
+      return bin.length ? errors / bin.length : 0;
+    });
+    drawLineChart("error-chart", errorBins.map(v => v * 100), 0, "#1b998b", true);
+    errorCard.style.display = "block";
+  } else {
+    errorCard.style.display = "none";
+  }
+
+  insightsEl.innerHTML = "";
+  const insights = [];
+  if (dropPctClamped > 0) {
+    insights.push(`Your decision speed dropped ${Math.round(dropPctClamped)}% from early to late.`);
+  } else {
+    insights.push("Your decision speed held steady across the session.")
+  }
+  if (spikes.length > 0) {
+    insights.push(`You hit ${spikes.length} hesitation spikes where timing jumped above your usual pace.`);
+  } else {
+    insights.push("You stayed remarkably steady with no major hesitation spikes.");
+  }
+  if (consistency > 0.6) {
+    const favored = leftCount >= rightCount ? "left" : "right";
+    insights.push(`You favored the ${favored} option in ${Math.round(consistency * 100)}% of answered choices.`);
+  } else {
+    insights.push("Your selections stayed balanced between left and right.");
+  }
+  if (applicable.length) {
+    if (lateErrorRate > earlyErrorRate + 0.1) {
+      insights.push("Errors increased toward the end of the session.");
+    } else if (earlyErrorRate > lateErrorRate + 0.1) {
+      insights.push("Errors reduced as the session progressed.");
+    } else {
+      insights.push("Accuracy stayed relatively stable across the session.");
+    }
+  }
+
+  insights.forEach(text => {
+    const div = document.createElement("div");
+    div.className = "insight";
+    div.textContent = text;
+    insightsEl.appendChild(div);
+  });
+
+  const archetype = pickArchetype({
+    meanRt,
+    earlyRt,
+    lateRt,
+    dropPct: dropPctClamped,
+    spikeRate,
+    earlySpikeRate,
+    lateSpikeRate,
+    consistency,
+    errorRate,
+    earlyErrorRate,
+    lateErrorRate,
+    timeoutRate,
+    lateTimeouts,
+    avgLimit
+  });
+  characterLine.textContent = `${archetype.icon} ${archetype.title} — ${archetype.copy}`;
+  characterWhy.innerHTML = `<strong>Based on:</strong><br>${archetype.reasons.map(r => `• ${r}`).join("<br>")}`;
+  copyShareBtn.dataset.share = `Identified as ${archetype.title} under decision pressure.`;
+}
+
+function pickArchetype(metrics) {
+  const spikeBelowAvg = metrics.spikeRate < 0.12;
+  const spikeHigh = metrics.spikeRate >= 0.2;
+  const fastEarly = metrics.earlyRt < metrics.meanRt * 0.9;
+  const lateSlowdown = metrics.dropPct >= 25;
+  const mediumRt = metrics.meanRt / metrics.avgLimit >= 0.45 && metrics.meanRt / metrics.avgLimit <= 0.65;
+  const highRt = metrics.meanRt / metrics.avgLimit >= 0.7;
+  const lowError = metrics.errorRate > 0 ? metrics.errorRate <= 0.15 : false;
+  const errorsDecreasing = metrics.lateErrorRate + 0.05 < metrics.earlyErrorRate;
+  const errorsIncreasing = metrics.lateErrorRate > metrics.earlyErrorRate + 0.1;
+  const stableOrImproving = metrics.dropPct <= 5;
+  const timeoutsLate = metrics.lateTimeouts >= 1;
+  const fewTimeouts = metrics.timeoutRate <= 0.05;
+
+  const archetypes = [
+    {
+      key: "pressure-cracker",
+      title: "The Pressure Cracker",
+      icon: "🧯",
+      match: errorsIncreasing && metrics.lateSpikeRate > metrics.earlySpikeRate && timeoutsLate,
+      copy: "You hold steady early, but pressure compounds. Decision load hits harder than it looks.",
+      reasons: [
+        `Error rate rose from ${Math.round(metrics.earlyErrorRate * 100)}% to ${Math.round(metrics.lateErrorRate * 100)}%`,
+        `Hesitation spikes climbed late session`,
+        `${metrics.lateTimeouts} late-session timeout${metrics.lateTimeouts === 1 ? "" : "s"}`
+      ],
+      priority: 1
+    },
+    {
+      key: "adaptive-switcher",
+      title: "The Adaptive Switcher",
+      icon: "🔁",
+      match: metrics.consistency < 0.6 && errorsDecreasing && stableOrImproving,
+      copy: "You adapt as you go. The more decisions you make, the cleaner they get.",
+      reasons: [
+        `Bias stayed balanced (${Math.round(metrics.consistency * 100)}% dominant side)`,
+        `Errors dropped over time`,
+        `Reaction speed stayed steady`
+      ],
+      priority: 2
+    },
+    {
+      key: "burst-sprinter",
+      title: "The Burst Sprinter",
+      icon: "⚡",
+      match: fastEarly && lateSlowdown && spikeHigh,
+      copy: "You start decisive, then friction creeps in. Stacked decisions cost you momentum.",
+      reasons: [
+        `Fast early pace (${Math.round(metrics.earlyRt)} ms avg)`,
+        `Late slowdown of ${Math.round(metrics.dropPct)}%`,
+        `${Math.round(metrics.spikeRate * 100)}% hesitation spikes`
+      ],
+      priority: 3
+    },
+    {
+      key: "rail-runner",
+      title: "The Rail Runner",
+      icon: "🚆",
+      match: metrics.dropPct <= 10 && metrics.consistency >= 0.7 && spikeBelowAvg,
+      copy: "You move fast — and stay fast. Pressure doesn’t break your rhythm, but it can lock you into patterns.",
+      reasons: [
+        `Speed drop held at ${Math.round(metrics.dropPct)}%`,
+        `${Math.round(metrics.consistency * 100)}% dominant side bias`,
+        `Low hesitation spikes (${Math.round(metrics.spikeRate * 100)}%)`
+      ],
+      priority: 4
+    },
+    {
+      key: "deliberator",
+      title: "The Deliberator",
+      icon: "🧭",
+      match: highRt && lowError && fewTimeouts,
+      copy: "You trade speed for certainty. Rarely impulsive — sometimes slower than necessary.",
+      reasons: [
+        `High average reaction time (${Math.round(metrics.meanRt)} ms)`,
+        `Low error rate (${Math.round(metrics.errorRate * 100)}%)`,
+        `Minimal timeouts (${Math.round(metrics.timeoutRate * 100)}%)`
+      ],
+      priority: 5
+    },
+    {
+      key: "pattern-locker",
+      title: "The Pattern Locker",
+      icon: "🧩",
+      match: metrics.consistency >= 0.7 && lowError && mediumRt,
+      copy: "You find a rule quickly — then ride it hard. Efficient, but occasionally blind to change.",
+      reasons: [
+        `${Math.round(metrics.consistency * 100)}% dominant side bias`,
+        `Low error rate (${Math.round(metrics.errorRate * 100)}%)`,
+        `Medium reaction time (${Math.round(metrics.meanRt)} ms)`
+      ],
+      priority: 6
+    }
+  ];
+
+  const matched = archetypes.filter(a => a.match);
+  if (matched.length) {
+    matched.sort((a, b) => a.priority - b.priority);
+    return matched[0];
+  }
+  return {
+    title: "The Rail Runner",
+    icon: "🚆",
+    copy: "You move fast — and stay fast. Pressure doesn’t break your rhythm, but it can lock you into patterns.",
+    reasons: [
+      `Speed drop held at ${Math.round(metrics.dropPct)}%`,
+      `${Math.round(metrics.consistency * 100)}% dominant side bias`,
+      `Low hesitation spikes (${Math.round(metrics.spikeRate * 100)}%)`
+    ]
+  };
+}
+
+function drawLineChart(canvasId, values, baseline, color, percent) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const max = Math.max(...values, baseline, 1);
+  const min = 0;
+  const padding = 24;
+  const stepX = (w - padding * 2) / Math.max(values.length - 1, 1);
+
+  ctx.strokeStyle = "rgba(0,0,0,0.15)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = padding + ((h - padding * 2) / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(padding, y);
+    ctx.lineTo(w - padding, y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  values.forEach((val, idx) => {
+    const x = padding + idx * stepX;
+    const y = h - padding - ((val - min) / (max - min)) * (h - padding * 2);
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  values.forEach((val, idx) => {
+    const x = padding + idx * stepX;
+    const y = h - padding - ((val - min) / (max - min)) * (h - padding * 2);
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  if (baseline > 0) {
+    const baseY = h - padding - ((baseline - min) / (max - min)) * (h - padding * 2);
+    ctx.strokeStyle = "rgba(0,0,0,0.35)";
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(padding, baseY);
+    ctx.lineTo(w - padding, baseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (percent) {
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.font = "12px var(--font-body)";
+    ctx.fillText("%", w - padding - 10, padding + 12);
+  }
+}
+
+function drawSpikeChart(canvasId, results, threshold) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const padding = 24;
+  const max = Math.max(...results.map(r => r.rt), threshold, 1);
+  const barWidth = (w - padding * 2) / Math.max(results.length, 1);
+
+  results.forEach((r, idx) => {
+    const barHeight = (r.rt / max) * (h - padding * 2);
+    const x = padding + idx * barWidth;
+    const y = h - padding - barHeight;
+    ctx.fillStyle = r.rt >= threshold ? "#e4572e" : "rgba(0,0,0,0.2)";
+    ctx.fillRect(x, y, Math.max(2, barWidth - 2), barHeight);
+  });
+
+  const thresholdY = h - padding - (threshold / max) * (h - padding * 2);
+  ctx.strokeStyle = "rgba(0,0,0,0.4)";
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(padding, thresholdY);
+  ctx.lineTo(w - padding, thresholdY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+leftBtn.addEventListener("click", () => recordAnswer(0, false));
+rightBtn.addEventListener("click", () => recordAnswer(1, false));
+startBtn.addEventListener("click", startTest);
+startAgainBtn.addEventListener("click", startTest);
+restartBtn.addEventListener("click", startTest);
+stopBtn.addEventListener("click", stopTest);
+
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+if (prefersDark.matches) {
+  document.body.classList.add("dark");
+  themeToggle.setAttribute("aria-pressed", "true");
+}
+
+themeToggle.addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  const pressed = document.body.classList.contains("dark");
+  themeToggle.setAttribute("aria-pressed", pressed ? "true" : "false");
+});
+
+copyShareBtn.addEventListener("click", () => {
+  const text = copyShareBtn.dataset.share || "Decision snapshot captured.";
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      copyShareBtn.textContent = "Copied!";
+      setTimeout(() => (copyShareBtn.textContent = "Copy share line"), 1200);
+    });
+  }
+});
+</script>
+</body>
+</html>
